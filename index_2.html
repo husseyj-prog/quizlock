@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Lock Screen</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --brand:#2563eb; --brand-ink:#fff; --warn:#f59e0b; --bad:#dc2626; --good:#16a34a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none}
+  input,textarea{-webkit-user-select:text;user-select:text}
+  .hidden{display:none!important}
+  .screen{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{background:var(--panel);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);
+    width:100%;max-width:620px;padding:32px}
+  h1{margin:0 0 4px;font-size:26px}
+  h2{margin:0 0 12px;font-size:20px}
+  p.sub{margin:0 0 20px;color:var(--muted)}
+  label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+  .hint{font-weight:400;color:var(--muted);font-size:13px}
+  input[type=text],input[type=password],input[type=number],textarea{
+    width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#f8fafc}
+  textarea{min-height:84px;resize:vertical;font-size:13px}
+  input:focus,textarea:focus{outline:2px solid var(--brand);border-color:transparent;background:#fff}
+  .row{display:flex;gap:12px}.row>div{flex:1}
+  button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 18px;cursor:pointer}
+  .btn{background:var(--brand);color:var(--brand-ink)}
+  .btn:hover{filter:brightness(1.08)}
+  .btn-ghost{background:#eef2ff;color:var(--brand)}
+  .btn-bad{background:var(--bad);color:#fff}
+  .btn-block{width:100%;margin-top:22px;padding:14px}
+  .rules{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:18px 0 0}
+  .rules li{margin:4px 0}
+  .out{margin-top:18px;padding:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px}
+  .out code{display:block;word-break:break-all;font-size:12px;background:#fff;padding:8px;border-radius:8px;
+    border:1px solid var(--line);margin:8px 0;-webkit-user-select:all;user-select:all}
+  .err{color:var(--bad);font-size:14px;margin-top:8px;min-height:1em}
+  .check{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px}
+
+  /* Exam */
+  #exam{position:fixed;inset:0;display:flex;flex-direction:column;background:#fff}
+  .bar{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--bg);color:#fff;font-size:14px;flex:0 0 auto}
+  .bar .title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar .spacer{flex:1}
+  .pill{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);white-space:nowrap}
+  .pill.warn{background:var(--warn);color:#111}
+  .pill.bad{background:var(--bad)}
+  .bar button{padding:7px 12px;font-size:13px}
+  #frame{flex:1;width:100%;border:0;background:#fff}
+
+  /* Overlays */
+  .overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    padding:24px;background:rgba(15,23,42,.94)}
+  .overlay .card{max-width:480px;text-align:center}
+  .big{font-size:56px;line-height:1}
+  .log{text-align:left;max-height:220px;overflow:auto;font-size:13px;border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;margin-top:12px;background:#f8fafc}
+  .log div{padding:3px 0;border-bottom:1px dashed var(--line)}
+  .log div:last-child{border:0}
+  .stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);text-align:left}
+  @media (max-width:560px){.row{flex-direction:column;gap:0}.card{padding:22px}}
+</style>
+</head>
+<body>
+
+<!-- ============ TEACHER SETUP ============ -->
+<section id="setup" class="screen hidden">
+  <div class="card">
+    <h1>Quiz Lock Screen: Teacher Setup</h1>
+    <p class="sub">Paste your Microsoft Forms quiz link and choose your settings. Then give students the generated link or file.</p>
+
+    <label>Microsoft Forms link or embed code
+      <span class="hint">: tip: in Forms, choose <b>Collect responses → Embed</b> and paste the whole code for the most reliable result.</span></label>
+    <textarea id="sUrl" placeholder="https://forms.office.com/r/AbC123  or  <iframe src=&quot;https://forms.office.com/Pages/ResponsePage.aspx?id=...&embed=true&quot; ...>"></textarea>
+
+    <label>Test title</label>
+    <input id="sTitle" type="text" placeholder="e.g. Chemistry Unit 3 Test">
+
+    <label>Class roster <span class="hint">(optional, one student per line: a name, an email, or both, e.g. <i>Jane Doe, jdoe@school.org</i>. You can paste name and email columns from Excel.) Each student gets a unique link with their name and email built in, plus a button to email it to them. A downloaded file shows a name list to pick from.</span></label>
+    <textarea id="sRoster" placeholder="Jane Doe, jdoe@school.org&#10;John Smith	jsmith@school.org&#10;mlee@school.org"></textarea>
+
+    <div class="row">
+      <div>
+        <label>Teacher unlock PIN</label>
+        <input id="sPin" type="password" inputmode="numeric" placeholder="e.g. 4821">
+      </div>
+      <div>
+        <label>Warnings before lock <span class="hint">(0 = lock right away)</span></label>
+        <input id="sWarn" type="number" min="0" max="20" value="2">
+      </div>
+      <div>
+        <label>Time limit (min) <span class="hint">(0 = none)</span></label>
+        <input id="sTime" type="number" min="0" max="600" value="0">
+      </div>
+    </div>
+    <label class="check" style="font-weight:400;margin-top:14px"><input type="checkbox" id="sSignin" checked>
+      <span>Students sign in to Microsoft first <span class="hint">(keep this on if your form is set to "Only people in my organization can respond")</span></span></label>
+
+    <div class="err" id="sErr"></div>
+    <div class="row">
+      <div><button class="btn btn-block" id="sDownload">Download student file</button></div>
+      <div><button class="btn btn-ghost btn-block" id="sLink">Generate student link</button></div>
+    </div>
+    <div class="row">
+      <div><button class="btn btn-ghost btn-block" id="sPreview" style="margin-top:10px">Preview as student</button></div>
+      <div><button class="btn btn-ghost btn-block" id="sClear" style="margin-top:10px">Clear saved sessions on this Mac</button></div>
+    </div>
+    <p class="hint" style="margin:14px 0 0">Testing tip: Microsoft Forms decides "already responded" by the <b>Microsoft account signed in to the browser</b>, not by the name or email in these links. While you test, turn off <b>One response per person</b> in your form's Settings, then turn it back on before students take it.</p>
+
+    <div id="sOut" class="out hidden"></div>
+  </div>
+</section>
+
+<!-- ============ STUDENT START ============ -->
+<section id="start" class="screen hidden">
+  <div class="card">
+    <h1 id="stTitle">Test</h1>
+    <p class="sub">This test runs in lock mode. Read the rules before you start.</p>
+    <div id="stPreview" class="hidden" style="padding:10px 14px;border-radius:10px;background:#fef3c7;font-size:14px">
+      <b>Teacher preview.</b> Warnings show as a note at the bottom of the screen and never lock. Nothing is saved, and the PIN isn't needed.</div>
+    <ul class="rules">
+      <li>The test opens in <b>full screen</b>. Stay in it until you have submitted.</li>
+      <li>Leaving full screen, switching apps (⌘-Tab), or opening another tab or window is <b>recorded</b>.</li>
+      <li id="stWarnRule"></li>
+      <li id="stTimeRule" class="hidden"></li>
+      <li>When you have submitted the form, click <b>I've Submitted</b> and show your screen to your teacher.</li>
+    </ul>
+    <label id="stNameLbl">Your full name</label>
+    <input id="stName" type="text" autocomplete="off" placeholder="First and last name">
+    <select id="stPick" class="hidden" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#f8fafc"></select>
+    <div id="stFixed" class="hidden" style="padding:11px 12px;border-radius:10px;background:#eef2ff;font-weight:700"></div>
+    <div class="err" id="stErr"></div>
+    <div id="stSignin" class="hidden" style="margin-top:18px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#f8fafc">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <b style="flex:1;min-width:200px">Step 1: Sign in to your school Microsoft account</b>
+        <button class="btn" id="stSignBtn" style="padding:9px 14px">Sign in to Microsoft</button>
+      </div>
+      <p class="hint" style="margin:8px 0 0">A small window opens. Sign in if asked. When you see Microsoft Forms, <b>close that window</b> and come back here for Step 2.</p>
+      <div id="stSignOk" class="hidden" style="margin-top:8px;color:var(--good);font-weight:600;font-size:14px">✓ Sign-in window closed. You're ready for Step 2.</div>
+      <div id="stSafari" class="hidden" style="margin-top:8px;color:var(--bad);font-size:14px">You're using Safari, which blocks the quiz sign-in. Please open this link in <b>Google Chrome</b>.</div>
+    </div>
+    <button class="btn btn-block" id="stGo">Start Test in Lock Mode</button>
+    <div style="text-align:center;margin-top:14px">
+      <button id="stTeacher" style="background:none;color:var(--muted);font-weight:500;font-size:13px;padding:4px 8px;text-decoration:underline">Teacher access</button>
+    </div>
+    <div id="stTeacherBox" class="hidden" style="margin-top:8px">
+      <div class="row">
+        <div style="flex:2"><input id="stTPin" type="password" inputmode="numeric" placeholder="Teacher PIN"></div>
+        <div><button class="btn-ghost" style="width:100%" id="stTGo">Open preview</button></div>
+      </div>
+      <div class="err" id="stTErr"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EXAM ============ -->
+<section id="exam" class="hidden">
+  <div class="bar">
+    <span class="title" id="exTitle"></span>
+    <span class="pill" id="exName"></span>
+    <span class="spacer"></span>
+    <span class="pill" id="exClock">00:00</span>
+    <span class="pill" id="exViol">0 warnings</span>
+    <button class="btn-ghost" id="exReload" title="Use if the quiz says it refused to connect">Quiz not loading?</button>
+    <button class="btn" id="exDone">I've Submitted</button>
+    <span class="pill warn hidden" id="exPreview">PREVIEW</span>
+    <button class="btn-ghost" id="exTeacher">Teacher</button>
+    <button class="btn-bad hidden" id="exExit">Exit preview</button>
+  </div>
+  <iframe id="frame" title="Quiz" allow="fullscreen"></iframe>
+</section>
+
+<!-- ============ FINISHED ============ -->
+<section id="done" class="screen hidden">
+  <div class="card" style="text-align:center">
+    <div class="big">✅</div>
+    <h1 style="margin-top:10px">Test finished</h1>
+    <p class="sub">Show this screen to your teacher.</p>
+    <div id="dnStats"></div>
+    <div class="log" id="dnLog"></div>
+    <button class="btn-ghost btn-block" id="dnReset">Teacher: reset this computer</button>
+  </div>
+</section>
+
+<div id="toast" class="hidden" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;
+  max-width:min(560px,calc(100% - 32px));background:#111827;color:#fff;padding:12px 16px;border-radius:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14px"></div>
+
+<!-- ============ WARNING / LOCK OVERLAY ============ -->
+<div id="ov" class="overlay hidden">
+  <div class="card">
+    <div class="big" id="ovIcon">⚠️</div>
+    <h2 id="ovHead" style="margin-top:10px">You left the test</h2>
+    <p id="ovMsg" class="sub"></p>
+    <div id="ovPinWrap" class="hidden">
+      <input id="ovPin" type="password" inputmode="numeric" placeholder="Teacher PIN">
+      <div class="err" id="ovErr"></div>
+    </div>
+    <button class="btn btn-block" id="ovBtn">Return to my test</button>
+  </div>
+</div>
+
+<!-- ============ TEACHER PANEL ============ -->
+<div id="tp" class="overlay hidden">
+  <div class="card">
+    <h2>Teacher controls</h2>
+    <div id="tpAuth">
+      <input id="tpPin" type="password" inputmode="numeric" placeholder="Teacher PIN">
+      <div class="err" id="tpErr"></div>
+      <div class="row">
+        <div><button class="btn-ghost btn-block" id="tpCancel">Cancel</button></div>
+        <div><button class="btn btn-block" id="tpOk">Unlock controls</button></div>
+      </div>
+    </div>
+    <div id="tpMenu" class="hidden">
+      <div id="tpStats"></div>
+      <div class="log" id="tpLog"></div>
+      <div class="row">
+        <div><button class="btn btn-block" id="tpResume">Back to test</button></div>
+        <div><button class="btn-bad btn-block" id="tpEnd">End &amp; unlock</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* Settings are written into this line when the teacher downloads a student file. */
+const BAKED = /*CFG*/null/*CFG*/;
+
+const PRISTINE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+const $ = id => document.getElementById(id);
+const SALT = "qls-v1";
+
+/* ---------- helpers ---------- */
+function hashPin(pin){ // FNV-1a: keeps the PIN out of plain sight (deterrence, not security)
+  let h = 0x811c9dc5; const s = SALT + String(pin);
+  for (let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16);
+}
+const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/")))));
+const pad = n => String(n).padStart(2,"0");
+const fmt = sec => { sec=Math.max(0,Math.floor(sec)); const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60; return (h?h+":"+pad(m):pad(m))+":"+pad(s); };
+const clock = t => new Date(t).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+
+function toEmbedUrl(input){
+  let s = String(input||"").trim();
+  const m = s.match(/src\s*=\s*["']([^"']+)["']/i);
+  if (m) s = m[1];
+  s = s.replace(/&amp;/g,"&");
+  let u; try { u = new URL(s); } catch(e){ return null; }
+  if (!/^https:$/.test(u.protocol)) return null;
+  if (/forms\.(office|microsoft|cloud\.microsoft)/i.test(u.hostname) || /microsoft\.com$/i.test(u.hostname)) {
+    if (!u.searchParams.has("embed")) u.searchParams.set("embed","true");
+  }
+  return u.toString();
+}
+
+function readConfig(){
+  if (BAKED) return BAKED;
+  const h = location.hash.slice(1);
+  if (h === "setup") return null;
+  const p = new URLSearchParams(h || location.search.slice(1));
+  if (p.get("cfg")) { try { return dec(p.get("cfg")); } catch(e){} }
+  if (p.get("quiz")) return { url: toEmbedUrl(p.get("quiz")), title: p.get("title")||"Test", pin: null, warn: 2, time: 0 };
+  return null;
+}
+
+function show(id){ ["setup","start","exam","done"].forEach(x => $(x).classList.toggle("hidden", x!==id)); }
+
+/* ---------- fullscreen ---------- */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+function enterFs(){
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return Promise.resolve();
+  try { const r = req.call(el); return r && r.then ? r.catch(()=>{}) : Promise.resolve(); } catch(e){ return Promise.resolve(); }
+}
+function exitFs(){
+  const x = document.exitFullscreen || document.webkitExitFullscreen;
+  if (fsEl() && x) { try { const r = x.call(document); if (r && r.catch) r.catch(()=>{}); } catch(e){} }
+}
+
+/* ============ TEACHER SETUP ============ */
+function buildConfig(){
+  $("sErr").textContent = "";
+  const url = toEmbedUrl($("sUrl").value);
+  if (!url){ $("sErr").textContent = "Please paste a valid https Microsoft Forms link or embed code."; return null; }
+  const pin = $("sPin").value.trim();
+  if (pin.length < 4){ $("sErr").textContent = "Choose a teacher PIN with at least 4 characters."; return null; }
+  const seen = new Set(), people = [];
+  $("sRoster").value.split(/[\r\n]+/).forEach(line => {
+    const m = line.match(/[^\s<>,;"'()]+@[^\s<>,;"'()]+\.[A-Za-z]{2,}/);
+    const email = m ? m[0].toLowerCase() : "";
+    let name = (m ? line.replace(m[0], " ") : line).replace(/[<>()"';,\t]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!name && email) name = email.split("@")[0].replace(/[._\-]+/g, " ").replace(/\d+/g, "").trim()
+      .replace(/\b\w/g, c => c.toUpperCase()) || email;
+    if (!name) return;
+    const k = (email || name).toLowerCase();
+    if (seen.has(k)) return; seen.add(k);
+    people.push({ name, email });
+  });
+  return {
+    url, title: $("sTitle").value.trim() || "Test", pin: hashPin(pin),
+    roster: people.map(p => p.name), people,
+    warn: Math.max(0, parseInt($("sWarn").value,10)||0),
+    time: Math.max(0, parseInt($("sTime").value,10)||0),
+    signin: $("sSignin").checked
+  };
+}
+function initSetup(){
+  show("setup");
+  $("sDownload").onclick = () => {
+    const cfg = buildConfig(); if (!cfg) return;
+    const marker = "/*" + "CFG*/";
+    const html = PRISTINE.split(marker + "null" + marker).join(marker + JSON.stringify(cfg) + marker);
+    const name = (cfg.title.replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-") || "test") + "-lock.html";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], {type:"text/html"}));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    $("sOut").classList.remove("hidden");
+    $("sOut").innerHTML = "<b>Downloaded " + esc(name) + ".</b> Put this file on student MacBooks (AirDrop, Google Drive, Canvas, etc.) and have students open it in Chrome or Safari. The quiz link is built into the file." +
+      (cfg.roster.length ? " Students will pick their name from your roster of " + cfg.roster.length + "." : "");
+  };
+  $("sLink").onclick = () => {
+    const cfg = buildConfig(); if (!cfg) return;
+    const base = location.href.split("#")[0].split("?")[0] + "#cfg=";
+    const roster = cfg.people; delete cfg.roster; delete cfg.people;
+    const fileNote = location.protocol === "file:" ? "<p class='hint' style='margin:10px 0 0'>Note: this page is open from your computer, so these links only work on this Mac. To share by link, host this file online first (e.g., GitHub Pages or your school web server), or use <b>Download student file</b> instead.</p>" : "";
+    const copy = (btn, text) => { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+      .then(()=>{ btn.textContent = "Copied!"; setTimeout(()=>btn.textContent = btn.dataset.label, 1500); }).catch(()=>{}); };
+    $("sOut").classList.remove("hidden");
+
+    if (!roster.length){
+      const link = base + enc(cfg);
+      $("sOut").innerHTML = "<b>Student link</b> (the same for every student; they type their own name):<code id='lnk'>" + esc(link) +
+        "</code><button class='btn' id='cpy' data-label='Copy link'>Copy link</button>" + fileNote;
+      $("cpy").onclick = () => copy($("cpy"), link);
+      return;
+    }
+
+    const rows = roster.map(p => ({ name: p.name, email: p.email,
+      link: base + enc(Object.assign({}, cfg, { name: p.name }, p.email ? { email: p.email } : {})) }));
+    const mailto = r => "mailto:" + encodeURIComponent(r.email) +
+      "?subject=" + encodeURIComponent("Your test link: " + cfg.title) +
+      "&body=" + encodeURIComponent("Hi " + r.name.split(" ")[0] + ",\n\nHere is your personal link for " + cfg.title +
+        ". Open it on your MacBook in Chrome when your teacher tells you to begin.\n\nThis link is only for you. Don't share it.\n\n" + r.link + "\n");
+    const withEmail = rows.filter(r => r.email).length;
+    window.__rows = rows;
+    $("sOut").innerHTML = "<b>" + rows.length + " unique student links</b>. Each one has the student's name" +
+      (withEmail ? " and email" : "") + " built in and locked." +
+      (withEmail ? " Click <b>Email</b> to open a ready-to-send message in your mail app, or download the CSV for an Outlook mail merge." : "") +
+      "<div class='row' style='margin:10px 0'><div><button class='btn btn-block' style='margin:0' id='csv'>Download links (CSV)</button></div>" +
+      "<div><button class='btn-ghost btn-block' style='margin:0' id='cpyAll' data-label='Copy all'>Copy all</button></div></div>" +
+      "<div class='log' style='max-height:320px'>" + rows.map((r,i) =>
+        "<div style='display:flex;align-items:center;gap:8px'><span style='flex:1;min-width:0'>" + esc(r.name) +
+        (r.email ? "<br><span class='hint'>" + esc(r.email) + "</span>" : "") + "</span>" +
+        (r.email ? "<a class='btn' style='padding:5px 10px;font-size:12px;border-radius:10px;text-decoration:none' href='" + esc(mailto(r)) + "'>Email</a>" : "") +
+        "<button class='btn-ghost' style='padding:5px 10px;font-size:12px' data-p='" + i + "'>Preview</button>" +
+        "<button class='btn-ghost' style='padding:5px 10px;font-size:12px' data-i='" + i + "' data-label='Copy link'>Copy link</button></div>").join("") +
+      "</div>" + fileNote;
+    $("sOut").querySelectorAll("button[data-i]").forEach(b => b.onclick = () => copy(b, rows[b.dataset.i].link));
+    $("sOut").querySelectorAll("button[data-p]").forEach(b => b.onclick = () => {
+      const r = rows[b.dataset.p];
+      initStudent(Object.assign({}, cfg, { name: r.name, email: r.email, preview: true }));
+    });
+    $("cpyAll").onclick = () => copy($("cpyAll"), rows.map(r => [r.name, r.email, r.link].join("\t")).join("\n"));
+    $("csv").onclick = () => {
+      const q = s => '"' + String(s).replace(/"/g,'""') + '"';
+      const csv = "Student,Email,Link\n" + rows.map(r => q(r.name) + "," + q(r.email) + "," + q(r.link)).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
+      a.download = (cfg.title.replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-") || "test") + "-student-links.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+  };
+  $("sPreview").onclick = () => { const cfg = buildConfig(); if (cfg) initStudent(Object.assign(cfg, { preview: true })); };
+  $("sClear").onclick = () => {
+    let n = 0;
+    try { Object.keys(localStorage).filter(k => k.indexOf("qls:") === 0).forEach(k => { localStorage.removeItem(k); n++; }); } catch(e){}
+    $("sOut").classList.remove("hidden");
+    $("sOut").innerHTML = "Cleared " + n + " saved test session" + (n === 1 ? "" : "s") + " on this Mac.";
+  };
+}
+
+/* ============ STUDENT FLOW ============ */
+let CFG, KEY, S, tick, lastV = 0, blurSince = 0, hiddenTimer = null, graceUntil = 0;
+const GRACE_MS = 3000;   // ignore the macOS full-screen slide animation
+const AWAY_MS  = 1500;   // must be away this long before it counts
+
+function save(){ if (!CFG.preview) store.set(KEY, S); }
+function pinOk(v){ return CFG.preview || !CFG.pin || hashPin(String(v).trim()) === CFG.pin; }
+function grace(ms){ graceUntil = Date.now() + (ms || GRACE_MS); blurSince = 0; }
+
+function resetStudentUi(){
+  clearInterval(tick); clearTimeout(hiddenTimer);
+  ["ov","tp","toast"].forEach(id => $(id).classList.add("hidden"));
+  $("frame").removeAttribute("src");
+  $("stName").value = ""; $("stErr").textContent = "";
+  $("stName").classList.remove("hidden"); $("stPick").classList.add("hidden"); $("stFixed").classList.add("hidden");
+  $("stNameLbl").textContent = "Your full name"; $("stTimeRule").classList.add("hidden");
+  $("exPreview").classList.toggle("hidden", !CFG.preview); $("exExit").classList.toggle("hidden", !CFG.preview);
+  $("stPreview").classList.toggle("hidden", !CFG.preview);
+  $("stTeacherBox").classList.add("hidden"); $("stTeacher").classList.toggle("hidden", !!CFG.preview || !CFG.pin);
+  $("dnReset").textContent = CFG.preview ? "End preview" : "Teacher: reset this computer";
+  $("stGo").textContent = CFG.preview ? "Start Preview" : "Start Test in Lock Mode";
+  signDone = false;
+  $("stSignin").classList.toggle("hidden", !needsSignin());
+  $("stSignOk").classList.add("hidden");
+  $("stSafari").classList.toggle("hidden", !(needsSignin() && isSafari));
+  $("exReload").classList.toggle("hidden", !needsSignin());
+}
+
+/* ---------- Microsoft sign-in (forms that require a school account) ---------- */
+let signDone = false, signWin = null, signPoll = null;
+const isSafari = /Safari\//.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Edg\/|CriOS\//.test(navigator.userAgent);
+function needsSignin(){
+  if (!CFG || CFG.signin === false) return false;
+  try { return /(^|\.)forms\.(office\.com|cloud\.microsoft)$|microsoft/i.test(new URL(CFG.url).hostname); } catch(e){ return false; }
+}
+function signinUrl(){ try { return new URL(CFG.url).origin + "/"; } catch(e){ return "https://forms.cloud.microsoft/"; } }
+function openSignin(onClosed){
+  const w = 520, h = 680, left = Math.max(0, (screen.availWidth - w) / 2), top = Math.max(0, (screen.availHeight - h) / 2);
+  signWin = window.open(signinUrl(), "qlsSignin", "popup=yes,width=" + w + ",height=" + h + ",left=" + left + ",top=" + top);
+  if (!signWin){ alert("Your browser blocked the sign-in window. Allow pop-ups for this site, then try again."); return false; }
+  clearInterval(signPoll);
+  signPoll = setInterval(() => {
+    let closed = true; try { closed = signWin.closed; } catch(e){}
+    if (closed){ clearInterval(signPoll); signWin = null; onClosed && onClosed(); }
+  }, 400);
+  return true;
+}
+$("stSignBtn").onclick = () => {
+  openSignin(() => { signDone = true; $("stSignOk").classList.remove("hidden"); $("stErr").textContent = ""; });
+};
+/* During the test: sign in again and reload the quiz without it counting as leaving */
+$("exReload").onclick = () => {
+  if (!S || S.status !== "running") return;
+  S.paused = true; S.log.push({t:Date.now(), r:"Opened Microsoft sign-in window (quiz not loading)"}); save();
+  const ok = openSignin(() => {
+    S.paused = false; S.log.push({t:Date.now(), r:"Closed sign-in window; quiz reloaded"}); save();
+    $("frame").src = CFG.url; grace(); lastV = Date.now();
+    showMsg("🔄", "Quiz reloaded", "Click below to go back to full screen and continue your test.");
+  });
+  if (!ok) S.paused = false;
+};
+
+function initStudent(cfg){
+  CFG = cfg; S = null;
+  // One saved session per student (by email, else name), so different students' links don't collide
+  KEY = "qls:" + hashPin(cfg.url) + ":" + hashPin(String(cfg.email || cfg.name || "shared").toLowerCase());
+  document.title = cfg.title + (cfg.preview ? " (Preview)" : " (Locked)");
+  resetStudentUi();
+  S = cfg.preview ? null : store.get(KEY);
+
+  if (S && S.status === "finished") return showDone();
+  if (S && S.status === "running") {
+    // Page was reloaded or closed mid-test
+    S.log.push({t:Date.now(), r:"Page was reloaded or closed during the test"});
+    S.count++; S.locked = true; save();
+    startExam(true);
+    return;
+  }
+
+  show("start");
+  $("stTitle").textContent = cfg.title;
+  $("stWarnRule").innerHTML = cfg.warn > 0
+    ? "You get <b>" + cfg.warn + " warning" + (cfg.warn>1?"s":"") + "</b>. After that, the test locks and only your teacher can unlock it."
+    : "If you leave the test, it <b>locks immediately</b> and only your teacher can unlock it.";
+  if (cfg.time > 0){ $("stTimeRule").classList.remove("hidden"); $("stTimeRule").innerHTML = "Time limit: <b>" + cfg.time + " minutes</b>."; }
+  let getName = () => $("stName").value.trim();
+  if (cfg.name){
+    $("stName").classList.add("hidden"); $("stFixed").classList.remove("hidden");
+    $("stNameLbl").textContent = "Student";
+    $("stFixed").innerHTML = esc(cfg.name) + (cfg.email ? "<br><span class='hint' style='font-weight:400'>" + esc(cfg.email) + "</span>" : "") +
+      "<br><span class='hint' style='font-weight:400'>Not you? Tell your teacher before you start.</span>";
+    getName = () => cfg.name;
+  } else if (cfg.roster && cfg.roster.length){
+    $("stName").classList.add("hidden"); $("stPick").classList.remove("hidden");
+    $("stNameLbl").textContent = "Select your name";
+    $("stPick").innerHTML = "<option value=''>Choose your name…</option>" +
+      cfg.roster.slice().sort((a,b)=>a.localeCompare(b)).map(n => "<option>" + esc(n) + "</option>").join("");
+    getName = () => $("stPick").value;
+  }
+  $("stGo").onclick = () => {
+    const name = getName();
+    if (name.length < 2){ $("stErr").textContent = cfg.roster && cfg.roster.length ? "Please select your name." : "Please type your full name."; return; }
+    if (needsSignin() && !signDone && !cfg.preview){ $("stErr").textContent = "Please do Step 1 first: click “Sign in to Microsoft”, sign in, then close that window."; return; }
+    S = { status:"running", name, email: cfg.email || "", start:Date.now(), count:0, log:[{t:Date.now(), r:"Test started"}], locked:false };
+    save();
+    grace();
+    enterFs().then(() => startExam(false));
+  };
+  $("stName").onkeydown = e => { if (e.key === "Enter") $("stGo").click(); };
+}
+
+function startExam(resumed){
+  show("exam");
+  $("exTitle").textContent = CFG.title;
+  $("exName").textContent = S.name;
+  if (!$("frame").src) $("frame").src = CFG.url;
+  updateBadge();
+  grace();
+  clearInterval(tick);
+  tick = setInterval(onTick, 500);
+  if (resumed || S.locked) showLock("The test was interrupted. Ask your teacher to unlock it.");
+}
+
+function onTick(){
+  const el = (Date.now() - S.start)/1000;
+  if (CFG.time > 0){
+    const left = CFG.time*60 - el;
+    $("exClock").textContent = left > 0 ? fmt(left) + " left" : "Time is up";
+    $("exClock").className = "pill" + (left <= 0 ? " bad" : left < 300 ? " warn" : "");
+    if (left <= 0 && !S.timeUp){ S.timeUp = true; S.log.push({t:Date.now(), r:"Time limit reached"}); save();
+      if ($("ov").classList.contains("hidden")) showMsg("⏰","Time is up","Submit your form now, then click “I've Submitted”.", false); }
+  } else {
+    $("exClock").textContent = fmt(el);
+  }
+  if (fsEl()) S.fsOk = true; // full screen confirmed working on this Mac
+  if (S.status !== "running" || S.paused || Date.now() < graceUntil) { blurSince = 0; return; }
+  // Focus watch: catches ⌘-Tab, clicking other apps, Spotlight, etc.
+  // (document.hasFocus stays true while the student is typing inside the quiz frame)
+  if (!document.hasFocus()){
+    if (!blurSince) blurSince = Date.now();
+    else if (Date.now() - blurSince > AWAY_MS) { blurSince = 0; violation("Switched to another app or window"); }
+  } else blurSince = 0;
+  // Only enforce full screen once it has worked at least once (avoids loops if the browser refuses it)
+  if (S.fsOk && !fsEl() && !S.locked && overlayHidden()) violation("Not in full screen");
+}
+const overlayHidden = () => $("ov").classList.contains("hidden") && $("tp").classList.contains("hidden");
+
+function updateBadge(){
+  const b = $("exViol");
+  b.textContent = S.count + " warning" + (S.count===1?"":"s");
+  b.className = "pill" + (S.count === 0 ? "" : (CFG.warn && S.count < CFG.warn) ? " warn" : " bad");
+}
+
+function violation(reason){
+  if (!S || S.status !== "running" || S.paused) return;
+  const now = Date.now();
+  if (now < graceUntil || now - lastV < 2500) return; // ignore transitions; one event per incident
+  if (!CFG.preview && !overlayHidden()) return;       // already showing a warning for this incident
+  lastV = now;
+  S.count++; S.log.push({t:now, r:reason});
+  if (CFG.preview){
+    updateBadge();
+    const t = $("toast");
+    t.innerHTML = "<b>Preview:</b> a student would get " + (S.count > CFG.warn ? "<b>locked out</b>" : "<b>warning " + S.count + " of " + CFG.warn + "</b>") +
+      " here: " + esc(reason) + ". (Nothing is blocked in preview.)";
+    t.classList.remove("hidden"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), 6000);
+    return;
+  }
+  if (S.count > CFG.warn) S.locked = true;
+  save(); updateBadge();
+  if (S.locked) showLock("Too many warnings. Ask your teacher to unlock your test.");
+  else showMsg("⚠️", "Warning " + S.count + " of " + CFG.warn, reason + ". This has been recorded. Return to the test now.", false);
+}
+
+function showMsg(icon, head, msg){
+  $("ovIcon").textContent = icon; $("ovHead").textContent = head; $("ovMsg").textContent = msg;
+  $("ovPinWrap").classList.add("hidden"); $("ovBtn").textContent = "Return to my test";
+  $("ov").classList.remove("hidden");
+}
+function showLock(msg){
+  $("ovIcon").textContent = "🔒"; $("ovHead").textContent = "Test locked"; $("ovMsg").textContent = msg;
+  $("ovPinWrap").classList.remove("hidden"); $("ovPin").value = ""; $("ovErr").textContent = "";
+  $("ovBtn").textContent = "Teacher unlock";
+  $("ov").classList.remove("hidden");
+  setTimeout(()=>$("ovPin").focus(), 50);
+}
+$("ovBtn").onclick = () => {
+  if (S && S.locked){
+    if (!pinOk($("ovPin").value)){ $("ovErr").textContent = "Incorrect PIN."; return; }
+    S.locked = false; S.log.push({t:Date.now(), r:"Unlocked by teacher"}); save();
+  }
+  $("ov").classList.add("hidden"); lastV = Date.now(); grace();
+  enterFs();
+};
+$("ovPin").addEventListener("keydown", e => { if (e.key === "Enter") $("ovBtn").click(); });
+
+/* Student finishes */
+$("exDone").onclick = () => {
+  if (!confirm("Have you clicked Submit on the form and seen the confirmation message?\n\nOnce you finish, you can't go back into the test.")) return;
+  S.status = "finished"; S.end = Date.now(); S.log.push({t:S.end, r:"Student finished"}); save();
+  clearInterval(tick); exitFs(); showDone();
+};
+
+function statsHtml(){
+  const end = S.end || Date.now();
+  return "<div class='stat'><span>Student</span><b>" + esc(S.name) + "</b></div>" +
+    (S.email ? "<div class='stat'><span>Email</span><b>" + esc(S.email) + "</b></div>" : "") +
+    "<div class='stat'><span>Started</span><b>" + clock(S.start) + "</b></div>" +
+    "<div class='stat'><span>" + (S.end ? "Finished" : "Elapsed") + "</span><b>" + (S.end ? clock(S.end) + " (" + fmt((end-S.start)/1000) + ")" : fmt((end-S.start)/1000)) + "</b></div>" +
+    "<div class='stat'><span>Warnings</span><b style='color:" + (S.count ? "var(--bad)" : "var(--good)") + "'>" + S.count + "</b></div>";
+}
+function logHtml(){ return S.log.map(l => "<div><b>" + clock(l.t) + "</b> · " + esc(l.r) + "</div>").join(""); }
+
+function showDone(){
+  show("done"); $("ov").classList.add("hidden");
+  $("dnStats").innerHTML = statsHtml(); $("dnLog").innerHTML = logHtml();
+  $("frame").src = "about:blank";
+}
+$("dnReset").onclick = () => {
+  if (CFG.preview) return $("exExit").onclick();
+  const p = prompt("Teacher PIN to reset this computer for the next student:");
+  if (p === null) return;
+  if (!pinOk(p)) { alert("Incorrect PIN."); return; }
+  store.del(KEY); location.reload();
+};
+
+/* Teacher panel during test */
+$("exTeacher").onclick = () => {
+  $("tp").classList.remove("hidden"); $("tpAuth").classList.remove("hidden"); $("tpMenu").classList.add("hidden");
+  $("tpPin").value = ""; $("tpErr").textContent = ""; setTimeout(()=>$("tpPin").focus(), 50);
+  S.paused = true;
+};
+$("tpCancel").onclick = () => { $("tp").classList.add("hidden"); S.paused = false; };
+$("tpOk").onclick = () => {
+  if (!pinOk($("tpPin").value)){ $("tpErr").textContent = "Incorrect PIN."; return; }
+  $("tpAuth").classList.add("hidden"); $("tpMenu").classList.remove("hidden");
+  $("tpStats").innerHTML = statsHtml(); $("tpLog").innerHTML = logHtml();
+};
+$("tpPin").addEventListener("keydown", e => { if (e.key === "Enter") $("tpOk").click(); });
+$("tpResume").onclick = () => { $("tp").classList.add("hidden"); S.paused = false; lastV = Date.now(); grace(); enterFs(); };
+$("tpEnd").onclick = () => {
+  S.status = "finished"; S.end = Date.now(); S.log.push({t:S.end, r:"Ended by teacher"}); save();
+  $("tp").classList.add("hidden"); clearInterval(tick); exitFs(); showDone();
+};
+
+/* ---------- event monitoring ---------- */
+function onFsChange(){
+  if (!S || S.status !== "running") return;
+  if (fsEl()) { S.fsOk = true; grace(1500); return; } // just entered: let the slide animation finish
+  violation("Exited full screen");
+}
+document.addEventListener("fullscreenchange", onFsChange);
+document.addEventListener("webkitfullscreenchange", onFsChange);
+document.addEventListener("visibilitychange", () => {
+  clearTimeout(hiddenTimer);
+  if (!document.hidden || !S || S.status !== "running") return;
+  // macOS briefly hides the page while sliding into full screen; only count it if it stays hidden
+  hiddenTimer = setTimeout(() => {
+    if (document.hidden) violation("Left the test page (switched tab, app, or desktop)");
+  }, AWAY_MS);
+});
+
+/* ---------- teacher preview ---------- */
+function backToSetup(){
+  clearInterval(tick); clearTimeout(hiddenTimer); exitFs();
+  S = null; CFG = null;
+  ["ov","tp","toast"].forEach(id => $(id).classList.add("hidden"));
+  $("frame").removeAttribute("src");
+  document.title = "Quiz Lock Screen";
+  show("setup");
+}
+$("exExit").onclick = () => {
+  // Opened from the setup screen → back to setup. Opened from a student file/link → back to the student start screen.
+  if (CFG && CFG.fromStudent){ const c = Object.assign({}, CFG); delete c.preview; delete c.fromStudent; clearInterval(tick); exitFs(); initStudent(c); }
+  else backToSetup();
+};
+
+/* Teacher access from a student file or link: PIN → preview with no lock and nothing saved */
+$("stTeacher").onclick = () => {
+  $("stTeacherBox").classList.toggle("hidden"); $("stTErr").textContent = ""; $("stTPin").value = "";
+  setTimeout(() => $("stTPin").focus(), 50);
+};
+$("stTGo").onclick = () => {
+  if (!CFG.pin || hashPin($("stTPin").value.trim()) !== CFG.pin){ $("stTErr").textContent = "Incorrect PIN."; return; }
+  $("stTeacherBox").classList.add("hidden");
+  initStudent(Object.assign({}, CFG, { preview: true, fromStudent: true }));
+};
+$("stTPin").onkeydown = e => { if (e.key === "Enter") $("stTGo").click(); };
+
+/* Block common shortcuts and copying on the lock page itself */
+document.addEventListener("contextmenu", e => { if (S && S.status==="running") e.preventDefault(); });
+["copy","cut","paste","dragstart"].forEach(t => document.addEventListener(t, e => {
+  if (S && S.status==="running" && !(e.target.tagName === "INPUT")) e.preventDefault();
+}));
+document.addEventListener("keydown", e => {
+  if (!S || S.status !== "running") return;
+  const k = e.key.toLowerCase();
+  if ((e.metaKey || e.ctrlKey) && ["c","v","x","p","s","f","n","t","r","l","o","u","a","g"].includes(k) && e.target.tagName !== "INPUT") e.preventDefault();
+  if (k === "f5" || (e.metaKey && e.altKey && (k === "i" || k === "j"))) e.preventDefault();
+}, true);
+window.addEventListener("beforeunload", e => {
+  if (S && S.status === "running"){ e.preventDefault(); e.returnValue = ""; return ""; }
+});
+
+/* ---------- boot ---------- */
+const cfg = readConfig();
+if (cfg && cfg.url) initStudent(cfg); else initSetup();
+
+})();
+</script>
+</body>
+</html>
